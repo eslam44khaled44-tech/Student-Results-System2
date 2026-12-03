@@ -1,1097 +1,219 @@
-/* =====================================================
-   STUDENT RESULTS MANAGEMENT SYSTEM
-   JAVASCRIPT - LAVENDER DARK THEME
-===================================================== */
+const $ = id => document.getElementById(id);
+let studentsList = [], mercyResults = null, isArabic = false;
 
+const t = (en, ar) => isArabic ? ar : en;
+const num = n => Number(n).toFixed(2);
+const safe = s => String(s).replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])
+);
 
-/* =====================================================
-   1. STUDENT CLASS - ENCAPSULATION
-===================================================== */
-
+// Student Class
 class Student {
-
-    static studentCounter = 1;
-
-    #id;
-    #name;
+    static counter = 1;
     #grades;
     #attendance;
 
     constructor(name, grades, attendance) {
+        if (!name.trim()) throw Error(t("Enter student name.","أدخلي اسم الطالب."));
+        if (grades.length !== 3 || grades.some(x => !Number.isFinite(x) || x < 0 || x > 100))
+            throw Error(t("Grades must be between 0 and 100.","الدرجات يجب أن تكون من 0 إلى 100."));
+        if (!Number.isFinite(attendance) || attendance < 0 || attendance > 100)
+            throw Error(t("Attendance must be between 0 and 100.","الحضور يجب أن يكون من 0 إلى 100."));
 
-        this.#id = Student.studentCounter++;
-
-        this.name = name;
-        this.grades = grades;
-        this.attendance = attendance;
+        this.id = Student.counter++;
+        this.name = name.trim();
+        this.#grades = [...grades];
+        this.#attendance = attendance;
     }
 
-
-    // Name Setter
-    set name(value) {
-
-        if (!value || value.trim() === "") {
-            throw new Error("Student name cannot be empty.");
-        }
-
-        this.#name = value.trim();
-    }
-
-    // Name Getter
-    get name() {
-        return this.#name;
-    }
-
-
-    // Grades Setter
-    set grades(value) {
-
-        if (!Array.isArray(value) || value.length !== 3) {
-            throw new Error("Please enter grades for all 3 subjects.");
-        }
-
-        const validGrades = value.every(grade =>
-            Number.isFinite(grade) &&
-            grade >= 0 &&
-            grade <= 100
-        );
-
-        if (!validGrades) {
-            throw new Error("Grades must be between 0 and 100.");
-        }
-
-        this.#grades = [...value];
-    }
-
-    // Grades Getter
-    get grades() {
-        return [...this.#grades];
-    }
-
-
-    // Attendance Setter
-    set attendance(value) {
-
-        if (
-            !Number.isFinite(value) ||
-            value < 0 ||
-            value > 100
-        ) {
-            throw new Error("Attendance must be between 0 and 100.");
-        }
-
-        this.#attendance = value;
-    }
-
-    // Attendance Getter
-    get attendance() {
-        return this.#attendance;
-    }
-
-
-    // ID Getter
-    get id() {
-        return this.#id;
-    }
-
-
-    // Calculate Average Using Reduce
-    calculateAverage() {
-
-        const total = this.#grades.reduce(
-            (sum, grade) => sum + grade,
-            0
-        );
-
-        return total / this.#grades.length;
-    }
-
-
-    // Get Letter Grade
-    getLetterGrade() {
-
-        const average = this.calculateAverage();
-
-        if (average >= 90) {
-            return "A";
-        } else if (average >= 80) {
-            return "B";
-        } else if (average >= 70) {
-            return "C";
-        } else if (average >= 60) {
-            return "D";
-        } else if (average >= 50) {
-            return "E";
-        } else {
-            return "F";
-        }
-    }
-
-
-    // Get Student Result
-    getResult() {
-
-        return this.calculateAverage() >= 50
-            ? "Passed"
-            : "Failed";
-    }
-
-}
-
-
-/* =====================================================
-   2. STUDENTS ARRAY
-===================================================== */
-
-let studentsList = [];
-
-
-/* =====================================================
-   3. GET HTML ELEMENTS
-===================================================== */
-
-const studentForm = document.getElementById("studentForm");
-
-const studentName = document.getElementById("studentName");
-
-const grade1 = document.getElementById("grade1");
-const grade2 = document.getElementById("grade2");
-const grade3 = document.getElementById("grade3");
-
-const attendance = document.getElementById("attendance");
-
-const errorMessage = document.getElementById("errorMessage");
-
-const studentsListContainer = document.getElementById("studentsList");
-
-const studentCounter = document.getElementById("studentCounter");
-
-const mercyBtn = document.getElementById("mercyBtn");
-
-const mercyReport = document.getElementById("mercyReport");
-
-const totalStudents = document.getElementById("totalStudents");
-
-const successfulStudents = document.getElementById("successfulStudents");
-
-const failedStudents = document.getElementById("failedStudents");
-
-const overallAverage = document.getElementById("overallAverage");
-
-
-/* =====================================================
-   4. HELPER FUNCTIONS
-===================================================== */
-
-// Format numbers
-function formatNumber(number) {
-    return Number(number).toFixed(2);
-}
-
-
-// Escape HTML
-function escapeHTML(value) {
-
-    return String(value).replace(/[&<>"']/g, character => {
-
-        const entities = {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        };
-
-        return entities[character];
-    });
-}
-
-
-// Show Messages
-function showMessage(message, type = "error") {
-
-    if (!errorMessage) return;
-
-    errorMessage.textContent = message;
-
-    errorMessage.style.display = "block";
-
-    if (type === "success") {
-
-        errorMessage.style.background = "#DDF2E9";
-        errorMessage.style.color = "#176D54";
-        errorMessage.style.border = "1px solid #B9E5D3";
-
-    } else {
-
-        errorMessage.style.background = "#FBE5E9";
-        errorMessage.style.color = "#B83D56";
-        errorMessage.style.border = "1px solid #F0C4CE";
+    get grades() { return [...this.#grades]; }
+    get attendance() { return this.#attendance; }
+    get average() { return this.#grades.reduce((a,b) => a+b,0) / 3; }
+    get result() { return this.average >= 50 ? "Passed" : "Failed"; }
+    get letter() {
+        return ["F","E","D","C","B","A"].filter((_,i) =>
+            this.average >= [0,50,60,70,80,90][i])[0];
     }
 }
 
+// Messages
+function message(text, success = false) {
+    const box = $("errorMessage");
+    box.textContent = text;
+    box.style.display = "block";
+    box.style.background = success ? "#DDF2E9" : "#FBE5E9";
+    box.style.color = success ? "#176D54" : "#B83D56";
+    box.style.border = `1px solid ${success ? "#B9E5D3" : "#F0C4CE"}`;
+}
 
-// Hide Messages
 function hideMessage() {
-
-    if (!errorMessage) return;
-
-    errorMessage.textContent = "";
-    errorMessage.style.display = "none";
+    $("errorMessage").textContent = "";
+    $("errorMessage").style.display = "none";
 }
 
-
-/* =====================================================
-   5. UPDATE DASHBOARD STATISTICS
-===================================================== */
-
+// Statistics
 function updateStatistics() {
-
     const total = studentsList.length;
+    const passed = studentsList.filter(s => s.result === "Passed").length;
+    const avg = total ? studentsList.reduce((a,s) => a+s.average,0) / total : 0;
 
-    const passed = studentsList.filter(
-        student => student.getResult() === "Passed"
-    ).length;
-
-    const failed = studentsList.filter(
-        student => student.getResult() === "Failed"
-    ).length;
-
-
-    // Calculate Overall Average Using Reduce
-    const average = total > 0
-
-        ? studentsList.reduce(
-            (sum, student) => sum + student.calculateAverage(),
-            0
-        ) / total
-
-        : 0;
-
-
-    if (totalStudents) {
-        totalStudents.textContent = total;
-    }
-
-    if (successfulStudents) {
-        successfulStudents.textContent = passed;
-    }
-
-    if (failedStudents) {
-        failedStudents.textContent = failed;
-    }
-
-    if (overallAverage) {
-        overallAverage.textContent = formatNumber(average);
-    }
-
-    if (studentCounter) {
-        studentCounter.textContent = `${total} Students`;
-    }
-
+    $("totalStudents").textContent = total;
+    $("successfulStudents").textContent = passed;
+    $("failedStudents").textContent = total - passed;
+    $("overallAverage").textContent = num(avg) + "%";
+    $("studentCounter").textContent = t(`${total} Students`, `${total} طالب`);
 }
 
-
-/* =====================================================
-   6. DISPLAY STUDENTS
-===================================================== */
-
+// Student Cards
 function displayStudents() {
+    const box = $("studentsList");
 
-    if (!studentsListContainer) return;
-
-
-    // Empty List
-    if (studentsList.length === 0) {
-
-        studentsListContainer.innerHTML = `
-
-            <div class="text-center py-5">
-
-                <div style="font-size:55px; color:#7050A5;">
-                    <i class="bi bi-people"></i>
-                </div>
-
-                <h4 class="mt-3">
-                    No Students Yet
-                </h4>
-
-                <p>
-                    Add your first student to see the results here.
-                </p>
-
-            </div>
-
-        `;
-
+    if (!studentsList.length) {
+        box.innerHTML = `<div class="empty-state">
+            <i class="bi bi-mortarboard"></i>
+            <h4>${t("No Students Yet","لا يوجد طلاب حتى الآن")}</h4>
+            <p>${t("Add your first student to see the academic records here.","أضيفي أول طالب لعرض سجلاته هنا.")}</p>
+        </div>`;
         return;
     }
 
-
-    // Display Every Student
-    studentsListContainer.innerHTML = studentsList.map(student => {
-
-        const average = student.calculateAverage();
-
-        const letter = student.getLetterGrade();
-
-        const result = student.getResult();
-
-        const name = escapeHTML(student.name);
-
-        const initial = escapeHTML(
-            student.name.charAt(0).toUpperCase()
-        );
-
-
-        // Determine Student Status
-        let statusClass = "failed";
-
-        let statusText = "Failed";
-
-        let statusIcon = "bi-x-circle-fill";
-
-        let statusColor = "#D44F68";
-
-
-        if (result === "Passed") {
-
-            statusClass = "success";
-
-            statusText = "Passed";
-
-            statusIcon = "bi-check-circle-fill";
-
-            statusColor = "#238568";
-
-        } else if (average >= 40) {
-
-            statusClass = "borderline";
-
-            statusText = "Near Success";
-
-            statusIcon = "bi-exclamation-circle-fill";
-
-            statusColor = "#C18A2F";
-        }
-
-
-        return `
-
-            <div class="student-card ${statusClass}">
-
-                <!-- Student Header -->
-
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-
-                    <div class="d-flex align-items-center gap-3">
-
-                        <div class="student-avatar">
-                            ${initial}
-                        </div>
-
-                        <div>
-
-                            <h5 class="mb-1">
-                                ${name}
-                            </h5>
-
-                            <small class="text-muted">
-                                <i class="bi bi-person-badge"></i>
-                                Student ID: ${student.id}
-                            </small>
-
-                        </div>
-
-                    </div>
-
-
-                    <span style="
-                        background: ${statusColor}18;
-                        color: ${statusColor};
-                        padding: 8px 13px;
-                        border-radius: 10px;
-                        font-weight: 700;
-                        font-size: 13px;
-                    ">
-
-                        <i class="bi ${statusIcon}"></i>
-                        ${statusText}
-
-                    </span>
-
-                </div>
-
-
-                <hr style="border-color:#DDD3E9;">
-
-
-                <!-- Grades -->
-
-                <div class="row g-3 text-center">
-
-                    <div class="col-4">
-
-                        <div style="
-                            background:#F1ECF8;
-                            padding:12px;
-                            border-radius:12px;
-                        ">
-
-                            <small>Subject 1</small>
-
-                            <h5 class="mt-2 mb-0">
-                                ${student.grades[0]}
-                            </h5>
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="col-4">
-
-                        <div style="
-                            background:#F1ECF8;
-                            padding:12px;
-                            border-radius:12px;
-                        ">
-
-                            <small>Subject 2</small>
-
-                            <h5 class="mt-2 mb-0">
-                                ${student.grades[1]}
-                            </h5>
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="col-4">
-
-                        <div style="
-                            background:#F1ECF8;
-                            padding:12px;
-                            border-radius:12px;
-                        ">
-
-                            <small>Subject 3</small>
-
-                            <h5 class="mt-2 mb-0">
-                                ${student.grades[2]}
-                            </h5>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <!-- Attendance -->
-
-                <div class="mt-3">
-
-                    <div class="d-flex justify-content-between mb-2">
-
-                        <strong>
-                            <i class="bi bi-calendar-check"></i>
-                            Attendance
-                        </strong>
-
-                        <strong>
-                            ${formatNumber(student.attendance)}%
-                        </strong>
-
-                    </div>
-
-                    <div class="progress">
-
-                        <div
-                            class="progress-bar"
-                            role="progressbar"
-                            style="width:${student.attendance}%"
-                            aria-valuenow="${student.attendance}"
-                            aria-valuemin="0"
-                            aria-valuemax="100">
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <!-- Average -->
-
-                <div class="mt-4">
-
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-
-                        <strong>
-                            <i class="bi bi-graph-up-arrow"></i>
-                            Overall Average
-                        </strong>
-
-                        <h5 class="mb-0" style="color:${statusColor};">
-                            ${formatNumber(average)}%
-                        </h5>
-
-                    </div>
-
-                    <div class="progress" style="height:12px;">
-
-                        <div
-                            class="progress-bar"
-                            role="progressbar"
-                            style="
-                                width:${average}%;
-                                background:${statusColor};
-                            "
-                            aria-valuenow="${average}"
-                            aria-valuemin="0"
-                            aria-valuemax="100">
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <!-- Final Result -->
-
-                <div class="d-flex justify-content-between align-items-center mt-4 flex-wrap gap-2">
-
-                    <div>
-
-                        <small class="text-muted">
-                            Letter Grade
-                        </small>
-
-                        <h4 class="mb-0" style="color:#654693;">
-                            ${letter}
-                        </h4>
-
-                    </div>
-
-
-                    <div class="text-end">
-
-                        <small class="text-muted">
-                            Final Result
-                        </small>
-
-                        <h5 class="mb-0" style="color:${statusColor};">
-
-                            ${result}
-
-                        </h5>
-
-                    </div>
-
-                </div>
-
+    box.innerHTML = studentsList.map(s => {
+        const pass = s.result === "Passed";
+        const color = pass ? "#238568" : "#D44F68";
+        const status = pass ? t("Passed","ناجح") : t("Failed","راسب");
+
+        return `<div class="student-card ${pass ? "passed" : "failed"}">
+            <div class="d-flex align-items-center gap-3">
+                <div class="student-avatar">${safe(s.name[0].toUpperCase())}</div>
+                <div><h5>${safe(s.name)}</h5>
+                <small>Student ID: ${s.id}</small></div>
+                <span class="status-${pass ? "passed" : "failed"} ms-auto">${status}</span>
             </div>
-
-        `;
-
+            <hr>
+            <div class="row g-2 text-center">
+                ${s.grades.map((g,i) => `<div class="col-4">
+                    <div class="p-2 rounded" style="background:#F1ECF8">
+                    <small>${t("Subject","المادة")} ${i+1}</small>
+                    <h5>${g}</h5></div></div>`).join("")}
+            </div>
+            <p class="mt-3 mb-1"><strong>${t("Attendance","الحضور")}: ${num(s.attendance)}%</strong></p>
+            <div class="progress"><div class="progress-bar" style="width:${s.attendance}%"></div></div>
+            <div class="mt-3 d-flex justify-content-between">
+                <span>${t("Average","المتوسط")}: <strong style="color:${color}">${num(s.average)}%</strong></span>
+                <span>${t("Grade","التقدير")}: <strong>${s.letter}</strong></span>
+            </div>
+            <h5 class="mt-2" style="color:${color}">${t("Final Result","النتيجة النهائية")}: ${status}</h5>
+        </div>`;
     }).join("");
-
 }
 
-
-/* =====================================================
-   7. ADD NEW STUDENT
-===================================================== */
-
-if (studentForm) {
-
-    studentForm.addEventListener("submit", function(event) {
-
-        event.preventDefault();
-
-        hideMessage();
-
-        try {
-
-            // Get Values
-            const name = studentName.value.trim();
-
-            const grades = [
-
-                Number(grade1.value),
-
-                Number(grade2.value),
-
-                Number(grade3.value)
-
-            ];
-
-            const attendanceValue = Number(attendance.value);
-
-
-            // Check Empty Fields
-            if (
-                name === "" ||
-                grade1.value === "" ||
-                grade2.value === "" ||
-                grade3.value === "" ||
-                attendance.value === ""
-            ) {
-
-                throw new Error(
-                    "Please fill in all student information."
-                );
-
-            }
-
-
-            // Check Grades
-            if (!grades.every(grade =>
-                Number.isFinite(grade) &&
-                grade >= 0 &&
-                grade <= 100
-            )) {
-
-                throw new Error(
-                    "All grades must be between 0 and 100."
-                );
-
-            }
-
-
-            // Create Student Object
-            const newStudent = new Student(
-                name,
-                grades,
-                attendanceValue
-            );
-
-
-            // Add Student to Array
-            studentsList.push(newStudent);
-
-
-            // Update Page
-            displayStudents();
-
-            updateStatistics();
-
-
-            // Reset Form
-            studentForm.reset();
-
-
-            // Success Message
-            showMessage(
-                "Student added successfully!",
-                "success"
-            );
-
-
-            console.log(
-                "New Student Added:",
-                newStudent
-            );
-
-
-        } catch (error) {
-
-            showMessage(error.message, "error");
-
-            console.error("Student Error:", error);
-
-        }
-
-    });
-
-}
-
-
-/* =====================================================
-   8. MERCY COMMITTEE
-===================================================== */
-
-if (mercyBtn) {
-
-    mercyBtn.addEventListener("click", function() {
-
-        if (!mercyReport) return;
-
-
-        // Check Empty Students List
-        if (studentsList.length === 0) {
-
-            mercyReport.style.display = "block";
-
-            mercyReport.innerHTML = `
-
-                <div class="text-center p-3">
-
-                    <i class="bi bi-exclamation-circle"
-                       style="font-size:35px; color:#C18A2F;">
-                    </i>
-
-                    <h5 class="mt-3">
-                        No Students Available
-                    </h5>
-
-                    <p>
-                        Please add students before activating the Mercy Committee.
-                    </p>
-
-                </div>
-
-            `;
-
-            return;
-        }
-
-
-        // Filter Students Between 40 and Less Than 50
-        const eligibleStudents = studentsList.filter(student => {
-
-            const average = student.calculateAverage();
-
-            return average >= 40 && average < 50;
-
-        });
-
-
-        // Add 5 Mercy Marks Using Map
-        const mercyResults = eligibleStudents.map(student => {
-
-            return {
-
-                id: student.id,
-
-                name: student.name,
-
-                oldAverage: student.calculateAverage(),
-
-                newAverage: Math.min(
-                    student.calculateAverage() + 5,
-                    100
-                )
-
-            };
-
-        });
-
-
-        // Calculate Average Before Mercy
-        const oldOverallAverage = studentsList.reduce(
-
-            (sum, student) => sum + student.calculateAverage(),
-
-            0
-
-        ) / studentsList.length;
-
-
-        // Calculate Average After Mercy
-        // Eligible students receive 5 extra marks.
-        const newOverallAverage = studentsList.reduce(
-
-            (sum, student) => {
-
-                const mercyStudent = mercyResults.find(
-                    item => item.id === student.id
-                );
-
-                const finalAverage = mercyStudent
-                    ? mercyStudent.newAverage
-                    : student.calculateAverage();
-
-                return sum + finalAverage;
-
-            },
-
-            0
-
-        ) / studentsList.length;
-
-
-        // Display Report
-        mercyReport.style.display = "block";
-
-
-        // No Eligible Students
-        if (mercyResults.length === 0) {
-
-            mercyReport.innerHTML = `
-
-                <div class="report-content">
-
-                    <div class="text-center">
-
-                        <i class="bi bi-info-circle-fill"
-                           style="font-size:45px; color:#7050A5;">
-                        </i>
-
-                        <h4 class="report-title mt-3">
-                            Mercy Committee Report
-                        </h4>
-
-                        <p>
-                            No students are eligible for Mercy Marks.
-                        </p>
-
-                    </div>
-
-                    <div class="report-summary mt-3">
-
-                        <p>
-                            <strong>Total Students:</strong>
-                            ${studentsList.length}
-                        </p>
-
-                        <p>
-                            <strong>Eligible Students:</strong>
-                            0
-                        </p>
-
-                        <p>
-                            <strong>Overall Average:</strong>
-                            ${formatNumber(oldOverallAverage)}%
-                        </p>
-
-                    </div>
-
-                </div>
-
-            `;
-
-            return;
-        }
-
-
-        // Eligible Students HTML
-        const studentsReportHTML = mercyResults.map(student => `
-
+// Add Student
+$("studentForm").addEventListener("submit", e => {
+    e.preventDefault();
+    hideMessage();
+
+    try {
+        const name = $("studentName").value;
+        const values = ["grade1","grade2","grade3","attendance"].map(id => $(id).value);
+
+        if (values.some(v => v === ""))
+            throw Error(t("Please fill in all fields.","من فضلك أدخلي جميع البيانات."));
+
+        const s = new Student(name, values.slice(0,3).map(Number), Number(values[3]));
+        studentsList.push(s);
+
+        $("studentForm").reset();
+        mercyResults = null;
+        $("mercyReport").innerHTML = "";
+        displayStudents();
+        updateStatistics();
+        message(t("Student added successfully!","تمت إضافة الطالب بنجاح!"), true);
+    } catch (err) {
+        message(err.message);
+    }
+});
+
+// Mercy Committee
+function renderMercy() {
+    const box = $("mercyReport");
+    if (!mercyResults) return;
+
+    const oldAvg = studentsList.reduce((a,s) => a+s.average,0) / studentsList.length;
+    const newAvg = studentsList.reduce((a,s) =>
+        a + (mercyResults.find(m => m.id === s.id)?.newAverage ?? s.average),0) / studentsList.length;
+
+    box.innerHTML = `<div class="report-content">
+        <div class="text-center">
+            <i class="bi bi-award-fill" style="font-size:45px;color:#7050A5"></i>
+            <h3 class="report-title">${t("Mercy Committee Report","تقرير لجنة الرأفة")}</h3>
+            <p>${t("Academic Performance Improvement Analysis","تحليل تحسين الأداء الأكاديمي")}</p>
+        </div>
+        <div class="report-summary text-center">
+            <div class="row g-3">
+                <div class="col-6 col-lg-3"><h4>${studentsList.length}</h4><small>${t("Total Students","إجمالي الطلاب")}</small></div>
+                <div class="col-6 col-lg-3"><h4>${mercyResults.length}</h4><small>${t("Eligible Students","المستفيدون")}</small></div>
+                <div class="col-6 col-lg-3"><h4>${num(oldAvg)}%</h4><small>${t("Before Mercy","قبل الرأفة")}</small></div>
+                <div class="col-6 col-lg-3"><h4>${num(newAvg)}%</h4><small>${t("After Mercy","بعد الرأفة")}</small></div>
+            </div>
+        </div>
+        ${mercyResults.length ? mercyResults.map(s => `
             <div class="mercy-student-item">
-
-                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-
-                    <div>
-
-                        <h6 class="mb-1">
-                            <i class="bi bi-person-circle"
-                               style="color:#7050A5;">
-                            </i>
-
-                            ${escapeHTML(student.name)}
-
-                        </h6>
-
-                        <small class="text-muted">
-                            Student ID: ${student.id}
-                        </small>
-
-                    </div>
-
-
-                    <span style="
-                        background:#DDF2E9;
-                        color:#238568;
-                        padding:7px 12px;
-                        border-radius:9px;
-                        font-weight:700;
-                    ">
-
-                        +5 Mercy Marks
-
-                    </span>
-
-                </div>
-
-
+                <h6><i class="bi bi-person-circle"></i> ${safe(s.name)}</h6>
+                <small>Student ID: ${s.id}</small>
+                <span class="status-passed float-end">+5 ${t("Mercy Marks","درجات رأفة")}</span>
                 <div class="row mt-3 text-center">
-
-                    <div class="col-6">
-
-                        <small class="text-muted">
-                            Before Mercy
-                        </small>
-
-                        <h5>
-                            ${formatNumber(student.oldAverage)}%
-                        </h5>
-
-                    </div>
-
-
-                    <div class="col-6">
-
-                        <small class="text-muted">
-                            After Mercy
-                        </small>
-
-                        <h5 class="mercy-grade">
-                            ${formatNumber(student.newAverage)}%
-                        </h5>
-
-                    </div>
-
+                    <div class="col-6"><small>${t("Before Mercy","قبل الرأفة")}</small><h5>${num(s.oldAverage)}%</h5></div>
+                    <div class="col-6"><small>${t("After Mercy","بعد الرأفة")}</small><h5 class="mercy-grade">${num(s.newAverage)}%</h5></div>
                 </div>
-
-            </div>
-
-        `).join("");
-
-
-        mercyReport.innerHTML = `
-
-            <div class="report-content">
-
-
-                <!-- Report Title -->
-
-                <div class="text-center mb-4">
-
-                    <div style="
-                        font-size:45px;
-                        color:#7050A5;
-                    ">
-
-                        <i class="bi bi-award-fill"></i>
-
-                    </div>
-
-                    <h3 class="report-title">
-                        Mercy Committee Report
-                    </h3>
-
-                    <p>
-                        Academic Performance Improvement Analysis
-                    </p>
-
-                </div>
-
-
-                <!-- Summary -->
-
-                <div class="report-summary mb-4">
-
-                    <div class="row g-3 text-center">
-
-
-                        <div class="col-6 col-lg-3">
-
-                            <h4 style="color:#7050A5;">
-                                ${studentsList.length}
-                            </h4>
-
-                            <small>Total Students</small>
-
-                        </div>
-
-
-                        <div class="col-6 col-lg-3">
-
-                            <h4 style="color:#238568;">
-                                ${mercyResults.length}
-                            </h4>
-
-                            <small>Eligible Students</small>
-
-                        </div>
-
-
-                        <div class="col-6 col-lg-3">
-
-                            <h4 style="color:#D44F68;">
-                                ${formatNumber(oldOverallAverage)}%
-                            </h4>
-
-                            <small>Before Mercy</small>
-
-                        </div>
-
-
-                        <div class="col-6 col-lg-3">
-
-                            <h4 style="color:#238568;">
-                                ${formatNumber(newOverallAverage)}%
-                            </h4>
-
-                            <small>After Mercy</small>
-
-                        </div>
-
-
-                    </div>
-
-                </div>
-
-
-                <!-- Eligible Students -->
-
-                <h5 class="report-title mb-3">
-
-                    <i class="bi bi-people-fill"></i>
-
-                    Eligible Students
-
-                </h5>
-
-
-                ${studentsReportHTML}
-
-
-                <!-- Final Result -->
-
-                <div class="report-box mt-4 text-center">
-
-                    <h5>
-                        <i class="bi bi-graph-up-arrow"
-                           style="color:#238568;">
-                        </i>
-
-                        Final Overall Average
-                    </h5>
-
-                    <h2 class="final-average">
-                        ${formatNumber(newOverallAverage)}%
-                    </h2>
-
-                    <p class="mb-0">
-                        The overall average after applying Mercy Marks.
-                    </p>
-
-                </div>
-
-
-            </div>
-
-        `;
-
-
-        // Scroll to Report
-        mercyReport.scrollIntoView({
-
-            behavior: "smooth",
-
-            block: "start"
-
-        });
-
-
-        console.log("Mercy Committee Results:", mercyResults);
-
-    });
-
+            </div>`).join("") : `<div class="empty-state">${t("No students are eligible for Mercy Marks.","لا يوجد طلاب مستحقون لدرجات الرأفة.")}</div>`}
+        <div class="report-box text-center">
+            <h5>${t("Final Overall Average","المتوسط العام النهائي")}</h5>
+            <h2 class="final-average">${num(newAvg)}%</h2>
+            <p>${t("After applying Mercy Marks","بعد تطبيق درجات الرأفة")}</p>
+        </div>
+    </div>`;
 }
 
+$("mercyBtn").addEventListener("click", () => {
+    if (!studentsList.length) {
+        $("mercyReport").innerHTML = `<div class="empty-state">${t("Please add students first.","أضيفي الطلاب أولاً.")}</div>`;
+        return;
+    }
 
-/* =====================================================
-   9. INITIAL PAGE SETUP
-===================================================== */
+    mercyResults = studentsList
+        .filter(s => s.average >= 40 && s.average < 50)
+        .map(s => ({id:s.id,name:s.name,oldAverage:s.average,newAverage:s.average+5}));
 
-updateStatistics();
+    renderMercy();
+    $("mercyReport").scrollIntoView({behavior:"smooth"});
+});
 
+// Language Toggle
+$("langBtn").addEventListener("click", () => {
+    isArabic = !isArabic;
+    document.documentElement.lang = isArabic ? "ar" : "en";
+    document.documentElement.dir = isArabic ? "rtl" : "ltr";
+    $("langBtn").textContent = isArabic ? "English" : "العربية";
+
+    document.querySelectorAll("[data-en]").forEach(el =>
+        el.textContent = el.dataset[isArabic ? "ar" : "en"]
+    );
+
+    document.querySelectorAll("[data-en-placeholder]").forEach(el =>
+        el.placeholder = el.dataset[isArabic ? "arPlaceholder" : "enPlaceholder"]
+    );
+
+    $("dashboardTitle")?.replaceChildren();
+    const title = document.querySelector(".dashboard-hero h1");
+    if (title) title.innerHTML = isArabic ? "لوحة <span>التحكم الأكاديمية</span>" : 'ACADEMIC <span>DASHBOARD</span>';
+
+    hideMessage();
+    displayStudents();
+    updateStatistics();
+    renderMercy();
+});
+
+// Initial Setup
 displayStudents();
-
-console.log(
-    "Student Results Management System is Ready!"
-);
+updateStatistics();
+console.log("Academic Dashboard Ready!");
